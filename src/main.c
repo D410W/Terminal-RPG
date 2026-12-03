@@ -3,30 +3,21 @@
 #define TERMINAL_IMPLEMENTATION
 #include "terminal.h"
 
+#include "scene.h"
+
 int main(void) {
-  // goto_alternate_buffer();
-  // hide_cursor();
+  goto_alternate_buffer();
+  hide_cursor();
     
   if (!assure_read_cin())
     return -1;
   disable_autorepeat();
     
-  // MemBuffer front = alloc_membuffer();
-  // MemBuffer back = alloc_membuffer();
+  ScreenBuffer front = alloc_screenbuffer();
+  ScreenBuffer back = alloc_screenbuffer();
   
-  // draw_membuffer(front);
-  // draw_membuffer_diff(front, back);
-
-  // while (true) {
-  //   char c = read_char();
-    
-  //   if (c == 27) { // esc
-  //     break;
-  //   } else 
-  //   if (c != '\0') {
-  //     printf("You pressed: %hhu\n", c);
-  //   }
-  // }
+  draw_screenbuffer(front);
+  draw_screenbuffer_diff(front, back);
   
   KeyEventBuffer kevbuf = {0};
   while (true) {
@@ -45,8 +36,8 @@ int main(void) {
   
 break_whiles:
   
-  // free_membuffer(front);
-  // free_membuffer(back);
+  free_screenbuffer(front);
+  free_screenbuffer(back);
   
   return 0;
 }

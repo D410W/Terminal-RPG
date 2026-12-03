@@ -19,7 +19,7 @@ typedef struct {
   uint16_t width;
   uint16_t height;
   Cell* cells;
-} MemBuffer;
+} ScreenBuffer;
 
 typedef struct {
   char key;
@@ -88,13 +88,14 @@ bool populate_key_event_buffer(KeyEventBuffer* kevbuf);
 bool push_key_event_buffer(KeyEventBuffer* kevbuf, KeyEvent kev);
 KeyEvent pop_key_event_buffer(KeyEventBuffer* kevbuf);
 
-MemBuffer alloc_membuffer(void);
-void free_membuffer(MemBuffer buf);
+ScreenBuffer alloc_screenbuffer(void);
+ScreenBuffer alloc_screenbuffer_wh(uint16_t width, uint16_t height);
+void free_screenbuffer(ScreenBuffer buf);
 
-bool set_cell(MemBuffer buf, uint16_t x, uint16_t y, Cell cell);
+bool set_cell(ScreenBuffer buf, uint16_t x, uint16_t y, Cell cell);
 
-void draw_membuffer(MemBuffer curr);
-void draw_membuffer_diff(MemBuffer old, MemBuffer curr);
+void draw_screenbuffer(ScreenBuffer curr);
+void draw_screenbuffer_diff(ScreenBuffer old, ScreenBuffer curr);
 
 #ifdef TERMINAL_IMPLEMENTATION
 
@@ -426,8 +427,8 @@ bool cell_eq(Cell a, Cell b) {
          color_eq(a.background, b.background);
 }
 
-MemBuffer alloc_membuffer(void) {
-  MemBuffer buf = {0};
+ScreenBuffer alloc_screenbuffer(void) {
+  ScreenBuffer buf = {0};
   
   get_terminal_dims(&buf.width, &buf.height, NULL, NULL);
   
@@ -445,11 +446,32 @@ MemBuffer alloc_membuffer(void) {
   
   return buf;
 }
-void free_membuffer(MemBuffer buf) {
-  free(buf.cells);
+ScreenBuffer alloc_screenbuffer_wh(uint16_t width, uint16_t height) {
+  ScreenBuffer buf = {
+    width, height, NULL
+  };
+  
+  size_t count = (size_t)buf.width * (size_t)buf.height;
+  if (count == 0) {
+    return buf;
+  }
+  
+  buf.cells = malloc(count * sizeof(Cell));
+  
+  if (buf.cells == NULL) {
+    buf.width = 0;
+    buf.height = 0;
+  }
+  
+  return buf;
+}
+void free_screenbuffer(ScreenBuffer buf) {
+  if (buf.cells != NULL) {
+    free(buf.cells);
+  }
 }
 
-bool set_cell(MemBuffer buf, uint16_t x, uint16_t y, Cell cell) {
+bool set_cell(ScreenBuffer buf, uint16_t x, uint16_t y, Cell cell) {
   if (x >= buf.width || y >= buf.height) return false;
   
   buf.cells[y * buf.width + x] = cell;
@@ -457,7 +479,7 @@ bool set_cell(MemBuffer buf, uint16_t x, uint16_t y, Cell cell) {
   return true;
 }
 
-void draw_membuffer(MemBuffer curr) {
+void draw_screenbuffer(ScreenBuffer curr) {
   if (curr.cells == NULL) return;
   
   Color curr_foreground_color = curr.cells[0].foreground;
@@ -505,14 +527,14 @@ void draw_membuffer(MemBuffer curr) {
   fflush(stdout);
 }
 
-void draw_membuffer_diff(MemBuffer old, MemBuffer curr) {
+void draw_screenbuffer_diff(ScreenBuffer old, ScreenBuffer curr) {
   if (curr.cells == NULL) return;
   if (old.cells == NULL) {
-    draw_membuffer(curr);
+    draw_screenbuffer(curr);
     return;
   }
   if (old.width != curr.width || old.height != curr.height) {
-    draw_membuffer(curr);
+    draw_screenbuffer(curr);
     return;
   }
   

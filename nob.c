@@ -1,5 +1,5 @@
 #define NOB_IMPLEMENTATION
-#include "nob.h"
+#include "src/nob.h"
 
 void make_folders(void) {
     Nob_Cmd cmd = {0};

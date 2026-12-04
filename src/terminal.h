@@ -88,14 +88,18 @@ bool populate_key_event_buffer(KeyEventBuffer* kevbuf);
 bool push_key_event_buffer(KeyEventBuffer* kevbuf, KeyEvent kev);
 KeyEvent pop_key_event_buffer(KeyEventBuffer* kevbuf);
 
-ScreenBuffer alloc_screenbuffer(void);
-ScreenBuffer alloc_screenbuffer_wh(uint16_t width, uint16_t height);
-void free_screenbuffer(ScreenBuffer buf);
+ScreenBuffer alloc_screen_buffer(void);
+ScreenBuffer alloc_screen_buffer_wh(uint16_t width, uint16_t height);
+void free_screen_buffer(ScreenBuffer buf);
 
 bool set_cell(ScreenBuffer buf, uint16_t x, uint16_t y, Cell cell);
+Cell get_cell(ScreenBuffer buf, uint16_t x, uint16_t y);
 
-void draw_screenbuffer(ScreenBuffer curr);
-void draw_screenbuffer_diff(ScreenBuffer old, ScreenBuffer curr);
+bool copy_screen_buffer(const ScreenBuffer first, ScreenBuffer* second);
+bool swap_screen_buffer(ScreenBuffer* first, ScreenBuffer* second);
+
+void draw_screen_buffer(ScreenBuffer curr);
+void draw_screen_buffer_diff(ScreenBuffer old, ScreenBuffer curr);
 
 #ifdef TERMINAL_IMPLEMENTATION
 
@@ -427,7 +431,7 @@ bool cell_eq(Cell a, Cell b) {
          color_eq(a.background, b.background);
 }
 
-ScreenBuffer alloc_screenbuffer(void) {
+ScreenBuffer alloc_screen_buffer(void) {
   ScreenBuffer buf = {0};
   
   get_terminal_dims(&buf.width, &buf.height, NULL, NULL);
@@ -437,7 +441,7 @@ ScreenBuffer alloc_screenbuffer(void) {
     return buf;
   }
   
-  buf.cells = malloc(count * sizeof(Cell));
+  buf.cells = calloc(count, sizeof(Cell));
   
   if (buf.cells == NULL) {
     buf.width = 0;
@@ -446,7 +450,7 @@ ScreenBuffer alloc_screenbuffer(void) {
   
   return buf;
 }
-ScreenBuffer alloc_screenbuffer_wh(uint16_t width, uint16_t height) {
+ScreenBuffer alloc_screen_buffer_wh(uint16_t width, uint16_t height) {
   ScreenBuffer buf = {
     width, height, NULL
   };
@@ -456,7 +460,7 @@ ScreenBuffer alloc_screenbuffer_wh(uint16_t width, uint16_t height) {
     return buf;
   }
   
-  buf.cells = malloc(count * sizeof(Cell));
+  buf.cells = calloc(count, sizeof(Cell));
   
   if (buf.cells == NULL) {
     buf.width = 0;
@@ -465,7 +469,7 @@ ScreenBuffer alloc_screenbuffer_wh(uint16_t width, uint16_t height) {
   
   return buf;
 }
-void free_screenbuffer(ScreenBuffer buf) {
+void free_screen_buffer(ScreenBuffer buf) {
   if (buf.cells != NULL) {
     free(buf.cells);
   }
@@ -478,9 +482,37 @@ bool set_cell(ScreenBuffer buf, uint16_t x, uint16_t y, Cell cell) {
   
   return true;
 }
+Cell get_cell(ScreenBuffer buf, uint16_t x, uint16_t y) {
+  if (x >= buf.width || y >= buf.height)
+    return (Cell){0};
+  
+  return buf.cells[y * buf.width + x];
+}
+bool copy_screen_buffer(const ScreenBuffer first, ScreenBuffer* second) {
+  if (first.width != second->width || first.height != second->height)
+    return false;
+    
+  size_t count = (size_t)first.width * (size_t)first.height;
+  memcpy(second->cells, first.cells, count * sizeof(Cell));
 
-void draw_screenbuffer(ScreenBuffer curr) {
-  if (curr.cells == NULL) return;
+  return true;
+}
+bool swap_screen_buffer(ScreenBuffer* first, ScreenBuffer* second) {
+  if (first->cells == NULL || second->cells == NULL)
+    return false;
+  
+  ScreenBuffer temp = *first;
+  *first = *second;
+  *second = temp;
+  
+  return true;
+}
+
+void draw_screen_buffer(ScreenBuffer curr) {
+  if (curr.cells == NULL)
+    return;
+  if (curr.width == 0 || curr.height == 0)
+    return;
   
   Color curr_foreground_color = curr.cells[0].foreground;
   Color curr_background_color = curr.cells[0].background;
@@ -498,6 +530,8 @@ void draw_screenbuffer(ScreenBuffer curr) {
       size_t idx = (j-1) + (i-1) * curr.width;
       Cell curr_cell = curr.cells[idx];
       
+      if (curr_cell.c == '\0') continue;
+      
       if (i != last_y || j != last_x) {
         move_cursor_xy(j, i);
         last_x = j;
@@ -512,7 +546,7 @@ void draw_screenbuffer(ScreenBuffer curr) {
         set_background_color(curr_cell.background);
         curr_background_color = curr_cell.background;
       }
-        
+      
       printf("%c", curr_cell.c);
       
       last_x += 1;
@@ -527,16 +561,18 @@ void draw_screenbuffer(ScreenBuffer curr) {
   fflush(stdout);
 }
 
-void draw_screenbuffer_diff(ScreenBuffer old, ScreenBuffer curr) {
+void draw_screen_buffer_diff(ScreenBuffer old, ScreenBuffer curr) {
   if (curr.cells == NULL) return;
   if (old.cells == NULL) {
-    draw_screenbuffer(curr);
+    draw_screen_buffer(curr);
     return;
   }
   if (old.width != curr.width || old.height != curr.height) {
-    draw_screenbuffer(curr);
+    draw_screen_buffer(curr);
     return;
   }
+  if (curr.width == 0 || curr.height == 0)
+    return;
   
   Color curr_foreground_color = curr.cells[0].foreground;
   Color curr_background_color = curr.cells[0].background;
